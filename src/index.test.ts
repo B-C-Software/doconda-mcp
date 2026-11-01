@@ -1,10 +1,14 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { createServer as createHttpServer } from "node:http"
+import type { AddressInfo } from "node:net"
 import { type TestContext, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { Doconda, type ToolOptions } from "@doconda/sdk"
+import { handleMcpRequest } from "./http.ts"
 import { createServer, TOOL_ANNOTATIONS } from "./index.ts"
 
 const TOOLS = [
@@ -115,6 +119,29 @@ test("errors come back as { error, message, fields? } with isError: true", async
   const unknown = await call(offline, "make_coffee")
   assert.equal(unknown.isError, true)
   assert.match(unknown.text, /Unknown tool make_coffee/)
+})
+
+test("the HTTP handler passes the tool options on, so a host can make create_document and edit_document answer sooner", async (t) => {
+  const doconda = new Doconda({
+    apiKey: "ak_eu_test",
+    baseUrl: "http://doconda.test/v1",
+    fetch: api(unreachable).fetch,
+  })
+  const http = createHttpServer(async (req, res) => {
+    if (req.method !== "POST") return void res.writeHead(405).end()
+    const chunks: Buffer[] = []
+    for await (const chunk of req) chunks.push(chunk)
+    await handleMcpRequest(doconda, req, res, JSON.parse(Buffer.concat(chunks).toString()), { waitSeconds: 50 })
+  })
+  await new Promise<void>((r) => http.listen(0, "127.0.0.1", r))
+  t.after(() => http.close())
+  const client = new Client({ name: "test", version: "1.0.0" })
+  const { port } = http.address() as AddressInfo
+  await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/`)))
+  t.after(() => client.close())
+  const { tools } = await client.listTools()
+  for (const name of ["create_document", "edit_document"])
+    assert.match(tools.find((tool) => tool.name === name)!.description ?? "", /about 50 seconds/, name)
 })
 
 test("the CLI without DOCONDA_API_KEY exits 1 and says to set it", () => {

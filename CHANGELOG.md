@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0 (2026-11-01)
+
+- `handleMcpRequest(doconda, req, res, body, options)` takes the tool options, as `createServer` does, so a host can set them per request (SDK 0.10.0). The new `waitSeconds` sets how long `create_document` and `edit_document` wait (240 s by default); Doconda's hosted server uses 50 s for Claude's connector, which gives up on a call after about a minute.
+
 ## 0.6.0 (2026-10-31)
 
 - **`create_document` and `edit_document` return after about 4 minutes** (SDK 0.9.0): a document still being made by then comes back with its `id`, `status` and a `note` telling the model to call `get_document` later. Give your client a per-call timeout of 300 s.
