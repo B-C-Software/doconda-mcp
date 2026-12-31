@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 (2026-12-28)
+
+- **`view_pages`** shows the pages of a document to the model as pictures, to check the layout before delivering it.
+- `create_document` lays out Markdown in seconds with no AI (`quality: "instant"`) when it comes without a style, pictures or sources.
+- The links work for as long as the document is kept, instead of 5 minutes: `links_work_until` says until when.
+- `get_report` also lists `format_changes`.
+
 ## 0.7.0 (2026-11-01)
 
 - `handleMcpRequest(doconda, req, res, body, options)` takes the tool options, as `createServer` does, so a host can set them per request (SDK 0.10.0). The new `waitSeconds` sets how long `create_document` and `edit_document` wait (240 s by default); Doconda's hosted server uses 50 s for Claude's connector, which gives up on a call after about a minute.

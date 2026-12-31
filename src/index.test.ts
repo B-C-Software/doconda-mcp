@@ -16,12 +16,13 @@ const TOOLS = [
   "upload_file",
   "convert_file",
   "edit_document",
+  "view_pages",
   "list_documents",
   "get_document",
   "get_report",
   "read_artifact_data",
 ]
-const READERS = ["list_documents", "get_document", "get_report", "read_artifact_data"]
+const READERS = ["view_pages", "list_documents", "get_document", "get_report", "read_artifact_data"]
 const CLI = fileURLToPath(new URL("./cli.ts", import.meta.url))
 
 function api(answer: () => Response) {
@@ -52,7 +53,7 @@ const unreachable = () => {
   throw new Error("no API call expected")
 }
 
-test("lists the 8 tools, each with a description and an object input schema; a local path only with localFiles", async (t) => {
+test("lists the 9 tools, each with a description and an object input schema; a local path only with localFiles", async (t) => {
   const remote = await connect(t, api(unreachable).fetch)
   const { tools } = await remote.listTools()
   assert.deepEqual(
@@ -101,6 +102,23 @@ test("a tool's result comes back as JSON text", async (t) => {
   assert.deepEqual(urls, ["http://doconda.test/v1/documents?limit=5"])
 })
 
+test("view_pages gives the pages as pictures the model can see", async (t) => {
+  const png = new Uint8Array([137, 80, 78, 71])
+  const outputs = [1, 2].map((page) => ({ kind: "preview", page, url: `http://files.test/${page}.png` }))
+  const fetch = async (url: string) =>
+    url.startsWith("http://files.test/")
+      ? new Response(png)
+      : Response.json(
+          url.endsWith("/outputs") ? { data: outputs } : { id: "doc_1", status: "ready", pages: 2, outputs },
+        )
+  const client = await connect(t, fetch as unknown as typeof globalThis.fetch)
+  const res = await client.callTool({ name: "view_pages", arguments: { document_id: "doc_1", first_page: 2 } })
+  const [text, image, ...rest] = res.content as { type: string; text?: string; data?: string; mimeType?: string }[]
+  assert.equal(JSON.parse(text.text!).total_pages, 2)
+  assert.deepEqual(image, { type: "image", data: Buffer.from(png).toString("base64"), mimeType: "image/png" })
+  assert.equal(rest.length, 0)
+})
+
 test("errors come back as { error, message, fields? } with isError: true", async (t) => {
   const fields = [{ path: "prompt", message: "Give prompt or markdown." }]
   const problem = { title: "The request is not valid.", code: "input_invalid", errors: fields }
@@ -133,7 +151,11 @@ test("the HTTP handler passes the tool options on, so a host can make create_doc
     for await (const chunk of req) chunks.push(chunk)
     await handleMcpRequest(doconda, req, res, JSON.parse(Buffer.concat(chunks).toString()), { waitSeconds: 50 })
   })
-  await new Promise<void>((r) => http.listen(0, "127.0.0.1", r))
+  const listening = await new Promise<boolean>((resolve, reject) => {
+    http.once("error", (err: NodeJS.ErrnoException) => (err.code === "EPERM" ? resolve(false) : reject(err)))
+    http.listen(0, "127.0.0.1", () => resolve(true))
+  })
+  if (!listening) return void t.skip("this sandbox doesn't allow opening a local port")
   t.after(() => http.close())
   const client = new Client({ name: "test", version: "1.0.0" })
   const { port } = http.address() as AddressInfo
