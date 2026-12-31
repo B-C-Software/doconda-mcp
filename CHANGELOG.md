@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 (2026-12-31)
+
+- **New tool `read_file`**: the agent reads any file, audio and video included: whole, by pages or minutes, or searching for words. With `images`, the model gets the pages or the frames of a video as pictures.
+- `upload_file` takes audio, video, more pictures, emails, `.zip`, `.rtf`, `.ods`, `.odp` and `.epub` and, from the disk, files of up to 5 GB.
+- **Security**: `upload_file` refuses hidden files and folders of your computer (`~/.ssh`, `.env`) and a `filename` with another extension.
+- `convert_file` takes audio and video, and `pages` and `time`. Its links work for as long as the result is kept.
+- Converting costs €0.01 for every 25 pages or 5 minutes; the 1,000 free conversions a month end.
+
 ## 0.8.0 (2026-12-28)
 
 - **`view_pages`** shows the pages of a document to the model as pictures, to check the layout before delivering it.

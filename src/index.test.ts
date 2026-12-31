@@ -14,6 +14,7 @@ import { createServer, TOOL_ANNOTATIONS } from "./index.ts"
 const TOOLS = [
   "create_document",
   "upload_file",
+  "read_file",
   "convert_file",
   "edit_document",
   "view_pages",
